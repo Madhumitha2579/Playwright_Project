@@ -20,30 +20,14 @@ public class PlaywrightFactory {
             new ThreadLocal<>();
 
 
-    public static Page initializeBrowser(String browserName) {
+    public static Page initializeBrowser() {
 
+        // Create Playwright
         Playwright pw = Playwright.create();
         playwright.set(pw);
 
-        BrowserType browserType;
-
-        switch (browserName.toLowerCase()) {
-
-            case "firefox":
-                browserType = pw.firefox();
-                break;
-
-            case "webkit":
-                browserType = pw.webkit();
-                break;
-
-            case "chromium":
-            default:
-                browserType = pw.chromium();
-                break;
-        }
-
-        Browser br = browserType.launch(
+        // Launch Chromium only
+        Browser br = pw.chromium().launch(
                 new BrowserType.LaunchOptions()
                         .setHeadless(ConfigReader.isHeadless())
                         .setSlowMo(ConfigReader.getSlowMo())
@@ -51,33 +35,29 @@ public class PlaywrightFactory {
 
         browser.set(br);
 
-
+        // Browser context options
         Browser.NewContextOptions options =
                 new Browser.NewContextOptions();
 
+        // Video recording
         if (ConfigReader.isVideoEnabled()) {
-
             options.setRecordVideoDir(
-                    Paths.get(
-                            "videos",
-                            browserName
-                    )
+                    Paths.get("videos")
             );
         }
 
-
+        // Create context
         BrowserContext ctx = br.newContext(options);
-
         context.set(ctx);
 
-
+        // Create page
         Page pg = ctx.newPage();
+        page.set(pg);
 
+        // Set default timeout
         pg.setDefaultTimeout(
                 ConfigReader.getTimeout()
         );
-
-        page.set(pg);
 
         return pg;
     }
@@ -159,6 +139,7 @@ public class PlaywrightFactory {
         }
 
 
+        // Remove ThreadLocal values
         page.remove();
         context.remove();
         browser.remove();

@@ -1,17 +1,15 @@
 package Base;
 
+import Pages.PageManager;
 import Utilities.ConfigReader;
+import Utilities.TestHelper;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Tracing;
-import org.testng.annotations.*;
-
-import Pages.PageManager;
-import Utilities.TestHelper;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Listeners;
 import Listeners.TestListener;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.WaitUntilState;
-import java.nio.file.Files;
-import java.nio.file.Path;
+
 import java.nio.file.Paths;
 
 @Listeners(TestListener.class)
@@ -21,44 +19,27 @@ public class BaseTest {
     protected PageManager pages;
     protected TestHelper helper;
 
-    protected String browserName;
-
-
     @BeforeMethod
-    @Parameters("browser")
-    public void setUp(
-            @Optional("chromium") String browser
-    ) {
+    public void setUp() {
 
-        browserName = browser;
-
+        System.out.println("========================================");
+        System.out.println("BROWSER : chromium");
         System.out.println(
-                "======================================"
+                "THREAD  : " +
+                        Thread.currentThread().getId()
         );
+        System.out.println("========================================");
 
-        System.out.println(
-                "BROWSER : " + browserName
-        );
+        // Initialize Chromium browser
+        page = PlaywrightFactory.initializeBrowser();
 
-        System.out.println(
-                "THREAD  : "
-                        + Thread.currentThread().getId()
-        );
-
-        System.out.println(
-                "======================================"
-        );
-
-
-        page = PlaywrightFactory.initializeBrowser(
-                browserName
-        );
-
+        // Initialize Page Manager
         pages = new PageManager(page);
 
+        // Initialize Test Helper
         helper = new TestHelper(pages);
 
-
+        // Start Playwright tracing if enabled
         if (ConfigReader.isTraceEnabled()) {
 
             PlaywrightFactory
@@ -72,12 +53,9 @@ public class BaseTest {
                     );
         }
 
-
+        // Open application
         page.navigate(
-                ConfigReader.getBaseUrl(),
-                new Page.NavigateOptions()
-                        .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
-                        .setTimeout(60000)
+                ConfigReader.getBaseUrl()
         );
     }
 
@@ -85,54 +63,23 @@ public class BaseTest {
     @AfterMethod
     public void tearDown() {
 
-        try {
+        // Stop tracing
+        if (ConfigReader.isTraceEnabled()) {
 
-            if (
-                    ConfigReader.isTraceEnabled()
-                            &&
-                            PlaywrightFactory.getContext() != null
-            ) {
-
-                String testName =
-                        Thread.currentThread().getName()
-                                .replaceAll("[^a-zA-Z0-9_-]", "_");
-
-                Path traceDirectory =
-                        Paths.get("traces");
-
-                Files.createDirectories(
-                        traceDirectory
-                );
-
-
-                Path tracePath =
-                        traceDirectory.resolve(
-                                browserName
-                                        + "_"
-                                        + testName
-                                        + ".zip"
-                        );
-
-
-                PlaywrightFactory
-                        .getContext()
-                        .tracing()
-                        .stop(
-                                new Tracing.StopOptions()
-                                        .setPath(tracePath)
-                        );
-            }
-
-        } catch (Exception e) {
-
-            System.out.println(
-                    "Trace stop warning: "
-                            + e.getMessage()
-            );
-
-        } finally {
-
-            PlaywrightFactory.closeBrowser();
+            PlaywrightFactory
+                    .getContext()
+                    .tracing()
+                    .stop(
+                            new Tracing.StopOptions()
+                                    .setPath(
+                                            Paths.get(
+                                                    "traces/trace.zip"
+                                            )
+                                    )
+                    );
         }
+
+        // Close browser
+        PlaywrightFactory.closeBrowser();
     }
 }
